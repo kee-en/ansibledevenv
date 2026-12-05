@@ -1,38 +1,46 @@
 ---
 - name: Install and configure LAMP stack
-  host: localhost
-  become: yes
+  hosts: localhost
+  connection: local
+  become: true
 
   tasks:
-   - name: Update apt cache
-     apt:
-      update_cache: yes
+    - name: Update apt cache
+      ansible.builtin.apt:
+        update_cache: true
+        cache_valid_time: 3600
 
-   - name: Install Apache2
-     apt:
-      name: apache2
-      state: present
+    - name: Install Apache2 and PHP
+      ansible.builtin.apt:
+        name:
+          - apache2
+          - php
+          - libapache2-mod-php
+          - php-mysql
+          - mariadb-server
+          - mariadb-client
+        state: present
 
-   - name: Install PHP and required modules
-     apt:
-      name: "{{ item }}"
-      state: present
-     loop:
-      - php
-      - libaoache2-mod-php
-      - php-mysql
+    - name: Enable Apache rewrite module
+      ansible.builtin.command:
+        cmd: a2enmod rewrite
+        creates: /etc/apache2/mods-enabled/rewrite.load
+      notify: Restart Apache
 
-   - name: Restart Apache2
-     service:
-      name: apache2
-      state: restarted
+    - name: Enable and start Apache
+      ansible.builtin.service:
+        name: apache2
+        state: started
+        enabled: true
 
-   - name: Install MariaDB
-     apt:
-      name: mariadb-server
-      state: present
+    - name: Enable and start MariaDB
+      ansible.builtin.service:
+        name: mariadb
+        state: started
+        enabled: true
 
-   - name: Secure MariaDB Installation (set root password, removed anonymous users, etc.)
-     command: mysql_secure_installation
-     args:
-      creates: "/root/.my.cnf"
+  handlers:
+    - name: Restart Apache
+      ansible.builtin.service:
+        name: apache2
+        state: restarted

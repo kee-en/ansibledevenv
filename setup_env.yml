@@ -1,29 +1,69 @@
 ---
 - name: Install Miniconda, PHP Development, PostgreSQL, Apache, MariaDB
   hosts: target_server
-  become: yes
+  become: true
+  vars:
+    miniconda_version: latest
+    miniconda_installer: "/tmp/Miniconda3-{{ miniconda_version }}-Linux-x86_64.sh"
+    miniconda_prefix: /opt/miniconda3
 
   tasks:
     - name: Update apt packages
-      apt:
-        update_cache: yes
+      ansible.builtin.apt:
+        update_cache: true
+        cache_valid_time: 3600
 
     - name: Install required system packages
-      apt:
-        name: "{{ item }}"
+      ansible.builtin.apt:
+        name:
+          - build-essential
+          - libpq-dev
+          - postgresql
+          - postgresql-contrib
+          - apache2
+          - mariadb-server
+          - mariadb-client
+          - php
+          - php-cli
+          - php-mbstring
+          - php-xml
+          - php-pgsql
+          - libapache2-mod-php
+          - python3-pip
         state: present
-      loop:
-        - build-essential
-        - libpq-dev
-        - apache2
-        - mariadb-server
-        - php
-        - php-cli
-        - php-mbstring
-        - php-xml
-        - php-pgsql
-        - python3-pip # Required for Miniconda installation
 
     - name: Download and install Miniconda
-      get_url:
-        url: ""
+      block:
+        - name: Download Miniconda installer
+          ansible.builtin.get_url:
+            url: "https://repo.anaconda.com/miniconda/Miniconda3-latest-Linux-x86_64.sh"
+            dest: "{{ miniconda_installer }}"
+            mode: "0755"
+
+        - name: Run Miniconda installer
+          ansible.builtin.command:
+            cmd: "bash {{ miniconda_installer }} -b -p {{ miniconda_prefix }}"
+            creates: "{{ miniconda_prefix }}/bin/conda"
+
+        - name: Remove Miniconda installer
+          ansible.builtin.file:
+            path: "{{ miniconda_installer }}"
+            state: absent
+
+    - name: Enable and start Apache
+      ansible.builtin.service:
+        name: apache2
+        state: started
+        enabled: true
+
+    - name: Enable and start MariaDB
+      ansible.builtin.service:
+        name: mariadb
+        state: started
+        enabled: true
+
+    - name: Enable and start PostgreSQL
+      ansible.builtin.service:
+        name: postgresql
+        state: started
+        enabled: true
